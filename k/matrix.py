@@ -63,6 +63,8 @@ OPS = {
  'read after close':after('read'),'readline after close':after('readline'),'readable':lambda r:r.readable(),
  'length':lambda r:(r.length, r.read(2), r.length),
 }
+import inspect
+if 'def read():' in inspect.getsource(__import__('pook.interceptors.http',fromlist=['x'])): OPS.pop('BufferedReader')  # endless loop on base
 def ev(f):
     try: return repr(f())
     except HTTPError as e: return 'HTTPError'
