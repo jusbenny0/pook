@@ -1,3 +1,4 @@
+import io
 import socket
 from http.client import _CS_REQ_SENT, HTTPMessage  # ty: ignore[missing-module-member]
 from http.client import HTTPSConnection
@@ -68,6 +69,9 @@ class HTTPClientInterceptor(BaseInterceptor):
 
         # Shortcut to mock response
         res = mock._response
+        body = res._body or b""
+        if isinstance(body, list):
+            body = b"".join(body)
 
         mockres = HTTPResponse(SocketMock(), method=method, url=url)
         mockres.version = 11
@@ -76,7 +80,7 @@ class HTTPClientInterceptor(BaseInterceptor):
         mockres.code = res._status
         mockres.reason = http_reasons.get(res._status)
         mockres.headers = HTTPMessage()
-        mockres.length = len(res._body or b"")
+        mockres.length = len(body)
 
         for hkey, hval in res._headers.iterlines():
             mockres.headers.add_header(hkey, hval)
@@ -95,11 +99,10 @@ class HTTPClientInterceptor(BaseInterceptor):
         conn.__response = mockres
         conn.__state = _CS_REQ_SENT
 
-        # Path reader
-        def read():
-            return res._body or b""
-
-        mockres.read = read
+        # There is no socket to read from, so patch the readers
+        stream = io.BytesIO(body)
+        for reader in ("read", "read1", "readinto", "readline"):
+            setattr(mockres, reader, getattr(stream, reader))
 
         return mockres
 

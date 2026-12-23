@@ -1,3 +1,5 @@
+import io
+import shutil
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from http.client import HTTPResponse
@@ -80,3 +82,54 @@ def test_chunked_response_has_no_content_length():
 
     assert res.headers.get("Transfer-Encoding") == "chunked"
     assert "Content-Length" not in res.headers
+
+
+@pytest.mark.pook
+def test_response_read_in_parts():
+    pook.get("http://example.com").reply(200).body("Hello from pook")
+    res = urlopen("http://example.com")
+
+    assert res.read(5) == b"Hello"
+    assert res.read1(5) == b" from"
+    assert res.read() == b" pook"
+    assert res.read() == b""
+
+
+@pytest.mark.pook
+def test_response_copied_to_file():
+    pook.get("http://example.com").reply(200).body("Hello from pook")
+    out = io.BytesIO()
+
+    shutil.copyfileobj(urlopen("http://example.com"), out)
+
+    assert out.getvalue() == b"Hello from pook"
+
+
+@pytest.mark.pook
+def test_response_read_by_line():
+    pook.get("http://example.com").times(2).reply(200).body("one\ntwo\n")
+
+    assert list(urlopen("http://example.com")) == [b"one\n", b"two\n"]
+
+    text = io.TextIOWrapper(urlopen("http://example.com"), encoding="utf-8")
+    assert text.read() == "one\ntwo\n"
+
+
+@pytest.mark.pook
+def test_error_response_read_in_parts():
+    pook.get("http://example.com").reply(404).body("Not found")
+
+    with pytest.raises(HTTPError) as exc_info:
+        urlopen("http://example.com")
+
+    assert exc_info.value.read(3) == b"Not"
+    assert exc_info.value.read() == b" found"
+
+
+@pytest.mark.pook
+def test_response_body_from_list():
+    pook.get("http://example.com").reply(200).body(["Hello ", "from pook"])
+    res = urlopen("http://example.com")
+
+    assert res.length == 15
+    assert res.read() == b"Hello from pook"
