@@ -3,7 +3,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.client import HTTPConnection
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
-import pook
+import pook, socket, faulthandler, time
+socket.setdefaulttimeout(5); faulthandler.dump_traceback_later(200)
+T=time.time()
 warnings.simplefilter("ignore")
 B = b'one\ntwo\nthree'
 CASES = {  # path: status, body, chunked
@@ -12,6 +14,8 @@ CASES = {  # path: status, body, chunked
 }
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    disable_nagle_algorithm = True
+    wbufsize = -1
     def log_message(self,*a): pass
     def do_GET(self):
         s,b,c = CASES[self.path]; b = b or b''
@@ -74,6 +78,7 @@ for op,name in [(get,'urlopen'),(conn,'conn')]:
   for p in CASES:
     for m in ('GET','HEAD'):
       for k,f in OPS.items(): ref[name,p,m,k]=ev(lambda: f(op(p,m)))
+print('REF done',time.time()-T, [k for k,v in ref.items() if 'timed out' in v][:10])
 bad=0; n=0; per={}
 for op,name in [(get,'urlopen'),(conn,'conn')]:
   for p,(s,b,c) in CASES.items():

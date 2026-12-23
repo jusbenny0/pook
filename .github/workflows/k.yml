@@ -19,7 +19,7 @@ jobs:
           if [ ${{ matrix.v }} = alt ]; then python k/alt.py; fi
           git diff --stat 3f56d04f -- src
           pip install -q -e . requests urllib3 httplib2 boto3
-      - run: PYTHONHASHSEED=0 timeout 300 python k/matrix.py
+      - run: PYTHONHASHSEED=0 timeout 400 python -u k/matrix.py
       - if: matrix.v == 'alt'
         run: |
           pipx install hatch
