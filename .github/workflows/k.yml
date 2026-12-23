@@ -1,0 +1,26 @@
+name: k
+on: {push: {branches: [ci/kontrola-urllib-reads]}}
+permissions: {contents: read}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        py: ['3.10','3.14','pypy3.11']
+        v: [base, fix, alt]
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v7
+        with: {python-version: '${{ matrix.py }}'}
+      - run: |
+          if [ ${{ matrix.v }} = base ]; then git fetch -q https://github.com/h2non/pook master; git checkout FETCH_HEAD -- src; fi
+          if [ ${{ matrix.v }} = alt ]; then python k/alt.py; fi
+          git diff --stat 3f56d04f -- src
+          pip install -q -e . requests urllib3 httplib2 boto3
+      - run: PYTHONHASHSEED=0 timeout 300 python k/matrix.py
+      - if: matrix.v == 'alt'
+        run: |
+          pipx install hatch
+          hatch run test.${{ !startsWith(matrix.py, 'pypy') && 'py' || '' }}${{ matrix.py }}:test
